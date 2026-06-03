@@ -8,27 +8,27 @@ gi.require_version("Gst", "1.0")
 from gi.repository import Gst, GLib
 
 
-buffer_count = 0
+frame_count = 0
 
 
 # ==================================================
-# Probe Function
+# Decoder Probe
 # ==================================================
 
-def source_probe(pad, info, user_data):
+def decoder_probe(pad, info, user_data):
 
-    global buffer_count
+    global frame_count
 
     gst_buffer = info.get_buffer()
 
     if not gst_buffer:
         return Gst.PadProbeReturn.OK
 
-    buffer_count += 1
+    frame_count += 1
 
     print(
-        f"Buffer {buffer_count} "
-        f"Size={gst_buffer.get_size()} bytes"
+        f"Decoded Frame {frame_count} "
+        f"PTS={gst_buffer.pts}"
     )
 
     return Gst.PadProbeReturn.OK
@@ -66,7 +66,7 @@ def bus_call(bus, message, loop):
 def create_pipeline(video_path):
 
     pipeline = Gst.Pipeline.new(
-        "stage-1-filesrc"
+        "stage-3-decoder"
     )
 
     source = Gst.ElementFactory.make(
@@ -74,14 +74,35 @@ def create_pipeline(video_path):
         "file-source"
     )
 
+    parser = Gst.ElementFactory.make(
+        "h264parse",
+        "h264-parser"
+    )
+
+    decoder = Gst.ElementFactory.make(
+        "nvv4l2decoder",
+        "decoder"
+    )
+
+    identity = Gst.ElementFactory.make(
+        "identity",
+        "identity"
+    )
+
     sink = Gst.ElementFactory.make(
         "fakesink",
         "fake-sink"
     )
 
-    if not source or not sink:
+    if not all([
+        source,
+        parser,
+        decoder,
+        identity,
+        sink
+    ]):
         raise RuntimeError(
-            "Unable to create elements"
+            "Failed to create elements"
         )
 
     source.set_property(
@@ -90,31 +111,37 @@ def create_pipeline(video_path):
     )
 
     pipeline.add(source)
+    pipeline.add(parser)
+    pipeline.add(decoder)
+    pipeline.add(identity)
     pipeline.add(sink)
 
-    source.link(sink)
+    source.link(parser)
+    parser.link(decoder)
+    decoder.link(identity)
+    identity.link(sink)
 
-    return pipeline, source
+    return pipeline, identity
 
 
 # ==================================================
 # Attach Probe
 # ==================================================
 
-def attach_probe(source):
+def attach_probe(identity):
 
-    src_pad = source.get_static_pad(
-        "src"
+    pad = identity.get_static_pad(
+        "sink"
     )
 
-    if not src_pad:
+    if not pad:
         raise RuntimeError(
-            "Unable to get source pad"
+            "Unable to get identity sink pad"
         )
 
-    src_pad.add_probe(
+    pad.add_probe(
         Gst.PadProbeType.BUFFER,
-        source_probe,
+        decoder_probe,
         None
     )
 
@@ -163,18 +190,18 @@ def main(args):
     if len(args) != 2:
 
         print(
-            f"Usage: python3 {args[0]} <file>"
+            f"Usage: python3 {args[0]} <video_file>"
         )
 
         sys.exit(1)
 
     Gst.init(None)
 
-    pipeline, source = create_pipeline(
+    pipeline, identity = create_pipeline(
         args[1]
     )
 
-    attach_probe(source)
+    attach_probe(identity)
 
     start_pipeline(pipeline)
 
