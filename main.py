@@ -332,7 +332,7 @@ def add_probe(nvosd):
 
 
 
-def main(args):
+def main_simple(args):
 
     # Initialize GStreamer
     Gst.init(None)
@@ -691,70 +691,117 @@ def main_rtsp(args):
     pipeline.set_state(Gst.State.NULL)
 
 
+# def parse_args_rtsp():
+#     parser = argparse.ArgumentParser(description='RTSP Output Sample Application Help ')
+#     parser.add_argument("-i", "--input",
+#                   help="Path to input H264 elementry stream", nargs="+", default=["a"], required=True)
+#     parser.add_argument("-g", "--gie", default="nvinfer",
+#                   help="choose GPU inference engine type nvinfer or nvinferserver , default=nvinfer", choices=['nvinfer','nvinferserver'])
+#     parser.add_argument("-c", "--codec", default="H264",
+#                   help="RTSP Streaming Codec H264/H265 , default=H264", choices=['H264','H265'])
+#     parser.add_argument("-b", "--bitrate", default=4000000,
+#                   help="Set the encoding bitrate ", type=int)
+#     parser.add_argument("--rtsp-ts", action="store_true", default=False, dest='rtsp_ts', help="Attach NTP timestamp from RTSP source",
+#     )
+#     # Check input arguments
+#     if len(sys.argv)==1:
+#         parser.print_help(sys.stderr)
+#         sys.exit(1)
+#     args = parser.parse_args()
+#     global codec
+#     global bitrate
+#     global stream_path
+#     global gie
+#     global ts_from_rtsp
+#     gie = args.gie
+#     codec = args.codec
+#     bitrate = args.bitrate
+#     stream_path = args.input
+#     ts_from_rtsp = args.rtsp_ts
+#     return stream_path
+
 def parse_args():
-    parser = argparse.ArgumentParser(description='RTSP Output Sample Application Help ')
-    parser.add_argument("-i", "--input",
-                  help="Path to input H264 elementry stream", nargs="+", default=["a"], required=True)
-    parser.add_argument("-g", "--gie", default="nvinfer",
-                  help="choose GPU inference engine type nvinfer or nvinferserver , default=nvinfer", choices=['nvinfer','nvinferserver'])
-    parser.add_argument("-c", "--codec", default="H264",
-                  help="RTSP Streaming Codec H264/H265 , default=H264", choices=['H264','H265'])
-    parser.add_argument("-b", "--bitrate", default=4000000,
-                  help="Set the encoding bitrate ", type=int)
-    parser.add_argument("--rtsp-ts", action="store_true", default=False, dest='rtsp_ts', help="Attach NTP timestamp from RTSP source",
+
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument(
+        "-i",
+        "--input",
+        required=True
     )
-    # Check input arguments
-    if len(sys.argv)==1:
-        parser.print_help(sys.stderr)
-        sys.exit(1)
+
+    parser.add_argument(
+        "-c",
+        "--codec",
+        default="H264"
+    )
+
+    parser.add_argument(
+        "-b",
+        "--bitrate",
+        default=4000000,
+        type=int
+    )
+
     args = parser.parse_args()
+
     global codec
     global bitrate
-    global stream_path
-    global gie
-    global ts_from_rtsp
-    gie = args.gie
+
     codec = args.codec
     bitrate = args.bitrate
-    stream_path = args.input
-    ts_from_rtsp = args.rtsp_ts
-    return stream_path
 
-if __name__ == '__main__':
-    stream_path = parse_args()
-    sys.exit(main(stream_path))
+    return args.input
 
+# def parse_args():
+#     parser = argparse.ArgumentParser(description='RTSP Output Sample Application Help ')
+#     parser.add_argument("-i", "--input",
+#                   help="Path to input H264 elementry stream", required=True)
+#     parser.add_argument("-c", "--codec", default="H264",
+#                   help="RTSP Streaming Codec H264/H265 , default=H264", choices=['H264','H265'])
+#     parser.add_argument("-b", "--bitrate", default=4000000,
+#                   help="Set the encoding bitrate ", type=int)
+#     parser.add_argument("-e", "--enc_type", default=0,
+#                   help="0:Hardware encoder , 1:Software encoder , default=0", choices=[0, 1], type=int)
+#     # Check input arguments
+#     if len(sys.argv)==1:
+#         parser.print_help(sys.stderr)
+#         sys.exit(1)
+#     args = parser.parse_args()
+#     global codec
+#     global bitrate
+#     global stream_path
+#     global enc_type
+#     codec = args.codec
+#     bitrate = args.bitrate
+#     stream_path = args.input
+#     enc_type = args.enc_type
+#     return 0
 
+import os
 
-def parse_args():
-    parser = argparse.ArgumentParser(description='RTSP Output Sample Application Help ')
-    parser.add_argument("-i", "--input",
-                  help="Path to input H264 elementry stream", required=True)
-    parser.add_argument("-c", "--codec", default="H264",
-                  help="RTSP Streaming Codec H264/H265 , default=H264", choices=['H264','H265'])
-    parser.add_argument("-b", "--bitrate", default=4000000,
-                  help="Set the encoding bitrate ", type=int)
-    parser.add_argument("-e", "--enc_type", default=0,
-                  help="0:Hardware encoder , 1:Software encoder , default=0", choices=[0, 1], type=int)
-    # Check input arguments
-    if len(sys.argv)==1:
-        parser.print_help(sys.stderr)
-        sys.exit(1)
-    args = parser.parse_args()
-    global codec
-    global bitrate
-    global stream_path
-    global enc_type
-    codec = args.codec
-    bitrate = args.bitrate
-    stream_path = args.input
-    enc_type = args.enc_type
+def main():
+
+    input_path = parse_args()
+
+    # RTSP source
+    if input_path.startswith("rtsp://"):
+
+        print("\nRTSP source detected\n")
+
+        main_rtsp([input_path])
+
+    # File source
+    else:
+
+        print("\nFile source detected\n")
+
+        main_simple(input_path)
+
     return 0
 
 if __name__ == "__main__":
 
-    parse_args()
-
     sys.exit(
-        main(sys.argv)
+        main()
     )
